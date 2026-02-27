@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>MasterMind Solo</title>
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  text-align:center;
+  color:white;
+  transition:0.4s;
+}
+
+#game{
+  min-height:100vh;
+  padding-top:30px;
+}
+
+.box{
+  width:55px;
+  height:55px;
+  line-height:55px;
+  display:inline-block;
+  margin:5px;
+  font-size:22px;
+  border-radius:8px;
+  background:#555;
+}
+
+.gray{ background:#555; }
+.yellow{ background:gold; color:black; }
+.green{ background:limegreen; }
+
+#history div{
+  margin-top:8px;
+}
+
+input{
+  padding:10px;
+  font-size:18px;
+  text-align:center;
+  border:none;
+  border-radius:6px;
+}
+
+button{
+  padding:10px 20px;
+  margin-top:15px;
+  border:none;
+  border-radius:8px;
+  font-size:16px;
+  cursor:pointer;
+}
+
+/* Overlay */
+#overlay{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.7);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+#panel{
+  background:#222;
+  padding:30px;
+  border-radius:15px;
+  box-shadow:0 0 20px black;
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <h2>Errate die 5-stellige Zahl</h2>
+  <div id="target"></div>
+
+  <br>
+  <input type="text" id="guessInput" maxlength="5" placeholder="12345">
+  <button onclick="submitGuess()">Enter</button>
+
+  <h3>Verlauf</h3>
+  <div id="history"></div>
+</div>
+
+<div id="overlay">
+  <div id="panel"></div>
+</div>
+
+<script>
+let solution="";
+let attempts=0;
+let digitCount={};
+
+let colorThemes=[
+["#003366","#004080"],
+["#004d00","#006600"],
+["#663300","#804000"],
+["#660000","#800000"],
+["#666600","#808000"],
+["#4b006e","#660099"]
+];
+
+function newGame(){
+  attempts=0;
+  digitCount={};
+  solution = Math.floor(10000+Math.random()*90000).toString();
+
+  document.getElementById("history").innerHTML="";
+  document.getElementById("guessInput").value="";
+  document.getElementById("overlay").style.display="none";
+
+  let theme=colorThemes[Math.floor(Math.random()*colorThemes.length)];
+  document.body.style.background=
+    `repeating-linear-gradient(
+      45deg,
+      ${theme[0]},
+      ${theme[0]} 25px,
+      ${theme[1]} 25px,
+      ${theme[1]} 50px
+    )`;
+
+  drawTarget(["?","?","?","?","?"],[false,false,false,false,false]);
+}
+
+function drawTarget(arr,greens){
+  let container=document.getElementById("target");
+  container.innerHTML="";
+  for(let i=0;i<5;i++){
+    let box=document.createElement("div");
+    box.className="box";
+    box.innerText=arr[i];
+    if(greens[i]) box.classList.add("green");
+    container.appendChild(box);
+  }
+}
+
+function submitGuess(){
+  let guess=document.getElementById("guessInput").value;
+  if(guess.length!==5) return;
+
+  attempts++;
+
+  for(let d of guess){
+    digitCount[d]=(digitCount[d]||0)+1;
+  }
+
+  let result=evaluateGuess(guess);
+
+  let row=document.createElement("div");
+
+  for(let i=0;i<5;i++){
+    let box=document.createElement("span");
+    box.className="box "+result.colors[i];
+    box.innerText=guess[i];
+    row.appendChild(box);
+  }
+
+  document.getElementById("history").appendChild(row);
+
+  updateTarget(result.revealed,result.greenFlags);
+
+  if(guess===solution){
+    showOverlay();
+  }
+
+  document.getElementById("guessInput").value="";
+}
+
+function evaluateGuess(guess){
+  let colors=["gray","gray","gray","gray","gray"];
+  let revealed=["?","?","?","?","?"];
+  let greenFlags=[false,false,false,false,false];
+
+  let solArray=solution.split("");
+  let guessArray=guess.split("");
+  let used=[false,false,false,false,false];
+
+  for(let i=0;i<5;i++){
+    if(guessArray[i]===solArray[i]){
+      colors[i]="green";
+      revealed[i]=guessArray[i];
+      greenFlags[i]=true;
+      used[i]=true;
+      solArray[i]=null;
+    }
+  }
+
+  for(let i=0;i<5;i++){
+    if(colors[i]==="gray"){
+      for(let j=0;j<5;j++){
+        if(!used[j] && guessArray[i]===solArray[j]){
+          colors[i]="yellow";
+          solArray[j]=null;
+          used[j]=true;
+          break;
+        }
+      }
+    }
+  }
+
+  return {colors,revealed,greenFlags};
+}
+
+function updateTarget(revealed,greens){
+  let boxes=document.querySelectorAll("#target .box");
+  let arr=[];
+  let flags=[];
+  for(let i=0;i<5;i++){
+    if(revealed[i]!=="?"){
+      arr[i]=revealed[i];
+      flags[i]=true;
+    }else{
+      arr[i]=boxes[i].innerText;
+      flags[i]=boxes[i].classList.contains("green");
+    }
+  }
+  drawTarget(arr,flags);
+}
+
+function showOverlay(){
+  let maxDigit=null;
+  let maxCount=0;
+
+  for(let d in digitCount){
+    if(digitCount[d]>maxCount){
+      maxCount=digitCount[d];
+      maxDigit=d;
+    }
+  }
+
+  let panel=document.getElementById("panel");
+  panel.innerHTML=
+    `<h2>Gewonnen!</h2>
+     Lösungszahl: ${solution}<br>
+     Versuche: ${attempts}<br>
+     Häufigste Ziffer: ${maxDigit} (${maxCount}x)<br><br>
+     <button onclick="newGame()">Nochmal</button>`;
+
+  document.getElementById("overlay").style.display="flex";
+}
+
+newGame();
+</script>
+
+</body>
+</html>
